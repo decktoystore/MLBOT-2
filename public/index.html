@@ -1,0 +1,735 @@
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>MLBot — Painel de Controle</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #060608;
+    --surface: #0d0d12;
+    --surface2: #13131a;
+    --border: #1e1e2a;
+    --accent: #FFE600;
+    --accent2: #FF6B00;
+    --green: #00E5A0;
+    --red: #FF4560;
+    --blue: #29B6F6;
+    --purple: #B47FFF;
+    --text: #e8e8f0;
+    --muted: #4a4a5a;
+    --font: 'Outfit', sans-serif;
+    --mono: 'JetBrains Mono', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); overflow: hidden; }
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+  input, button, select { font-family: var(--font); }
+
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+  @keyframes slideIn { from{opacity:0;transform:translateY(6px)} to{opacity:1;transform:translateY(0)} }
+  @keyframes spinAnim { to{transform:rotate(360deg)} }
+  @keyframes fadeIn { from{opacity:0} to{opacity:1} }
+  @keyframes scanline {
+    0%{top:-10%} 100%{top:110%}
+  }
+
+  /* ── LAYOUT ── */
+  .app { display: flex; height: 100vh; }
+
+  /* ── SIDEBAR ── */
+  .sidebar {
+    width: 220px; flex-shrink: 0;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    padding: 20px 12px;
+    position: relative; overflow: hidden;
+  }
+  .sidebar::before {
+    content: ''; position: absolute;
+    top: 0; left: 0; right: 0; height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  }
+  .logo {
+    display: flex; align-items: center; gap: 10px;
+    padding: 0 4px; margin-bottom: 24px;
+  }
+  .logo-badge {
+    background: var(--accent); color: #000;
+    font-weight: 900; font-size: 13px;
+    padding: 3px 8px; border-radius: 4px;
+    letter-spacing: -.5px;
+  }
+  .logo-text { font-size: 18px; font-weight: 800; color: var(--muted); letter-spacing: 4px; }
+
+  .bot-status {
+    display: flex; align-items: center; gap: 8px;
+    padding: 8px 10px; margin-bottom: 16px;
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  .status-dot {
+    width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+  }
+  .status-dot.on { background: var(--green); animation: pulse 1.4s infinite; }
+  .status-dot.off { background: var(--red); }
+  .status-label { font-size: 11px; font-family: var(--mono); letter-spacing: 1px; }
+  .status-label.on { color: var(--green); }
+  .status-label.off { color: var(--red); }
+
+  .nav { display: flex; flex-direction: column; gap: 2px; }
+  .nav-btn {
+    display: flex; align-items: center; gap: 9px;
+    padding: 9px 10px; background: none; border: none;
+    color: var(--muted); cursor: pointer; border-radius: 8px;
+    font-size: 13px; font-weight: 600; text-align: left;
+    transition: all .15s; position: relative;
+  }
+  .nav-btn:hover { color: var(--text); background: var(--surface2); }
+  .nav-btn.active { color: var(--accent); background: rgba(255,230,0,.07); }
+  .nav-btn .icon { font-size: 16px; width: 20px; text-align: center; }
+  .nav-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--green); margin-left: auto;
+  }
+
+  .sidebar-footer {
+    margin-top: auto; padding-top: 16px;
+    border-top: 1px solid var(--border);
+    font-family: var(--mono); font-size: 10px;
+    color: var(--muted); display: flex; flex-direction: column; gap: 3px;
+  }
+  .uptime { color: var(--green); }
+
+  /* ── MAIN ── */
+  .main { flex: 1; overflow-y: auto; padding: 28px 32px; }
+  .section { display: none; animation: fadeIn .2s ease; }
+  .section.active { display: flex; flex-direction: column; gap: 18px; }
+
+  .page-header { display: flex; justify-content: space-between; align-items: center; }
+  .page-title { font-size: 22px; font-weight: 800; letter-spacing: -.5px; }
+  .page-sub { font-size: 12px; color: var(--muted); font-family: var(--mono); margin-top: 2px; }
+
+  /* ── CARDS ── */
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 18px 20px;
+  }
+  .card-title {
+    font-size: 11px; font-weight: 700; color: var(--muted);
+    text-transform: uppercase; letter-spacing: 1.5px; margin-bottom: 14px;
+  }
+
+  /* ── STAT GRID ── */
+  .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .stat-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; padding: 16px;
+    display: flex; flex-direction: column; gap: 4px;
+    position: relative; overflow: hidden;
+    transition: border-color .2s;
+  }
+  .stat-card:hover { border-color: var(--accent); }
+  .stat-card::after {
+    content: ''; position: absolute;
+    bottom: 0; left: 0; right: 0; height: 2px;
+    background: var(--accent-color, var(--accent));
+    opacity: .5;
+  }
+  .stat-icon { font-size: 24px; }
+  .stat-value { font-size: 28px; font-weight: 800; letter-spacing: -1px; }
+  .stat-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+
+  /* ── ROW ── */
+  .row { display: flex; gap: 16px; }
+  .row > * { flex: 1; }
+
+  /* ── BUTTONS ── */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 10px 18px; border: none; border-radius: 8px;
+    font-size: 13px; font-weight: 700; cursor: pointer;
+    transition: all .15s; white-space: nowrap;
+  }
+  .btn-primary { background: var(--accent); color: #000; }
+  .btn-primary:hover { background: #ffe033; }
+  .btn-danger { background: var(--red); color: #fff; }
+  .btn-ghost { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  .btn-ghost:hover { border-color: var(--accent); }
+  .btn-sm { padding: 6px 12px; font-size: 12px; border-radius: 6px; }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+
+  .spinning { animation: spinAnim 1s linear infinite; display: inline-block; }
+
+  /* ── BADGE ── */
+  .badge {
+    padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 700;
+    background: rgba(255,230,0,.1); color: var(--accent);
+  }
+  .badge-green { background: rgba(0,229,160,.1); color: var(--green); }
+  .badge-red { background: rgba(255,69,96,.1); color: var(--red); }
+  .badge-blue { background: rgba(41,182,246,.1); color: var(--blue); }
+
+  /* ── PRODUCTS TABLE ── */
+  .product-list { display: flex; flex-direction: column; gap: 8px; }
+  .product-row {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 14px; background: var(--surface2);
+    border: 1px solid var(--border); border-radius: 10px;
+    transition: border-color .15s;
+  }
+  .product-row:hover { border-color: rgba(255,230,0,.3); }
+  .product-row.inactive { opacity: .4; }
+  .product-emoji { font-size: 26px; width: 34px; text-align: center; flex-shrink: 0; }
+  .product-info { flex: 1; min-width: 0; }
+  .product-name { font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .product-meta { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .product-link { font-size: 10px; color: var(--muted); font-family: var(--mono); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 300px; }
+  .product-price { font-size: 16px; font-weight: 800; color: var(--accent); flex-shrink: 0; }
+
+  /* ── LOGS ── */
+  .log-box {
+    background: #030305; border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px 16px;
+    height: 420px; overflow-y: auto;
+    font-family: var(--mono); font-size: 12px;
+    display: flex; flex-direction: column; gap: 3px;
+    position: relative;
+  }
+  .log-line {
+    animation: slideIn .2s ease;
+    line-height: 1.7; display: flex; gap: 8px; flex-shrink: 0;
+  }
+  .log-time { color: var(--muted); flex-shrink: 0; }
+  .log-msg.info { color: #7a7a9a; }
+  .log-msg.success { color: var(--green); }
+  .log-msg.warn { color: #FFB74D; }
+  .log-msg.error { color: var(--red); }
+  .log-empty { color: var(--muted); font-size: 12px; text-align: center; margin-top: 40px; }
+
+  /* ── SCHEDULE CHIPS ── */
+  .schedule-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+  .sched-chip {
+    padding: 8px 16px; border: 1px solid var(--border);
+    border-radius: 8px; font-weight: 700; font-size: 14px;
+    color: var(--muted); background: var(--surface2);
+    font-family: var(--mono); cursor: default;
+  }
+  .sched-chip.next { border-color: var(--accent); color: var(--accent); background: rgba(255,230,0,.05); }
+
+  /* ── STATUS ITEMS ── */
+  .status-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 0; border-bottom: 1px solid var(--border);
+  }
+  .status-item:last-child { border-bottom: none; }
+  .status-item-icon { font-size: 22px; }
+  .status-item-info { flex: 1; }
+  .status-item-name { font-size: 13px; font-weight: 600; }
+  .status-item-sub { font-size: 11px; color: var(--muted); margin-top: 1px; }
+
+  /* ── SEND PANEL ── */
+  .send-panel {
+    background: rgba(255,230,0,.04); border: 1px solid rgba(255,230,0,.15);
+    border-radius: 12px; padding: 20px;
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+  }
+  .send-panel-text { flex: 1; }
+  .send-panel-title { font-size: 15px; font-weight: 700; }
+  .send-panel-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .count-input {
+    width: 60px; padding: 8px 10px; text-align: center;
+    background: var(--surface2); border: 1px solid var(--border);
+    color: var(--text); border-radius: 8px; font-size: 16px; font-weight: 700;
+    font-family: var(--mono); outline: none;
+  }
+  .count-input:focus { border-color: var(--accent); }
+
+  /* ── ALERT ── */
+  .alert {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 14px; border-radius: 8px;
+    font-size: 12px; font-weight: 500;
+  }
+  .alert-warn { background: rgba(255,183,77,.08); border: 1px solid rgba(255,183,77,.2); color: #FFB74D; }
+  .alert-success { background: rgba(0,229,160,.08); border: 1px solid rgba(0,229,160,.2); color: var(--green); }
+
+  /* ── TOAST ── */
+  .toast {
+    position: fixed; bottom: 24px; right: 24px; z-index: 1000;
+    padding: 12px 20px; border-radius: 10px;
+    font-size: 13px; font-weight: 600;
+    background: var(--surface); border: 1px solid var(--border);
+    animation: slideIn .3s ease;
+    display: none;
+  }
+  .toast.show { display: block; }
+  .toast.success { border-color: var(--green); color: var(--green); }
+  .toast.error { border-color: var(--red); color: var(--red); }
+
+  /* ── UPTIME COUNTER ── */
+  #uptimeDisplay { font-family: var(--mono); color: var(--green); font-size: 10px; }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ── SIDEBAR ── -->
+  <aside class="sidebar">
+    <div class="logo">
+      <div class="logo-badge">ML</div>
+      <div class="logo-text">BOT</div>
+    </div>
+
+    <div class="bot-status">
+      <div class="status-dot on" id="statusDot"></div>
+      <span class="status-label on" id="statusLabel">ONLINE</span>
+    </div>
+
+    <nav class="nav">
+      <button class="nav-btn active" onclick="showTab('dashboard', this)">
+        <span class="icon">📊</span> Dashboard
+      </button>
+      <button class="nav-btn" onclick="showTab('produtos', this)">
+        <span class="icon">🏷️</span> Produtos
+        <span class="nav-dot" id="prodDot" style="display:none"></span>
+      </button>
+      <button class="nav-btn" onclick="showTab('disparar', this)">
+        <span class="icon">🚀</span> Disparar
+      </button>
+      <button class="nav-btn" onclick="showTab('agenda', this)">
+        <span class="icon">⏰</span> Agenda
+      </button>
+      <button class="nav-btn" onclick="showTab('logs', this)">
+        <span class="icon">📋</span> Logs
+        <span class="nav-dot" id="logDot"></span>
+      </button>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div>MLBot v2.0</div>
+      <div id="uptimeDisplay">uptime: --</div>
+      <div id="affiliateDisplay" style="color:#3a3a4a">afiliado: --</div>
+    </div>
+  </aside>
+
+  <!-- ── MAIN ── -->
+  <main class="main">
+
+    <!-- DASHBOARD -->
+    <div class="section active" id="tab-dashboard">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Dashboard</div>
+          <div class="page-sub" id="currentDate">--</div>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="loadStatus()">↻ Atualizar</button>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card" style="--accent-color: #FFE600">
+          <div class="stat-icon">🚀</div>
+          <div class="stat-value" id="statSent">--</div>
+          <div class="stat-label">Enviados</div>
+        </div>
+        <div class="stat-card" style="--accent-color: #00E5A0">
+          <div class="stat-icon">📦</div>
+          <div class="stat-value" id="statActive">--</div>
+          <div class="stat-label">Produtos Ativos</div>
+        </div>
+        <div class="stat-card" style="--accent-color: #29B6F6">
+          <div class="stat-icon">✈️</div>
+          <div class="stat-value" id="statTg">--</div>
+          <div class="stat-label">Telegram</div>
+        </div>
+        <div class="stat-card" style="--accent-color: #00E5A0">
+          <div class="stat-icon">💬</div>
+          <div class="stat-value" id="statWa">--</div>
+          <div class="stat-label">WhatsApp</div>
+        </div>
+      </div>
+
+      <div id="alertsArea"></div>
+
+      <div class="row">
+        <div class="card" style="flex:1.5">
+          <div class="card-title">⏰ Próximos Disparos</div>
+          <div class="schedule-grid" id="scheduleChips">
+            <div style="color:var(--muted);font-size:13px">Carregando...</div>
+          </div>
+        </div>
+        <div class="card" style="flex:1">
+          <div class="card-title">📡 Canais Ativos</div>
+          <div id="channelStatus">Carregando...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PRODUTOS -->
+    <div class="section" id="tab-produtos">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Produtos</div>
+          <div class="page-sub">Lista de produtos cadastrados no bot</div>
+        </div>
+      </div>
+      <div class="product-list" id="productList">
+        <div style="color:var(--muted);font-size:13px;padding:20px">Carregando produtos...</div>
+      </div>
+    </div>
+
+    <!-- DISPARAR -->
+    <div class="section" id="tab-disparar">
+      <div class="page-header">
+        <div class="page-title">Disparar Promoções</div>
+      </div>
+
+      <div class="send-panel">
+        <div class="send-panel-text">
+          <div class="send-panel-title">🚀 Disparo Manual Imediato</div>
+          <div class="send-panel-sub">Escolha quantos produtos enviar agora para os canais ativos</div>
+        </div>
+        <input type="number" class="count-input" id="sendCount" value="1" min="1" max="10"/>
+        <button class="btn btn-primary" id="sendBtn" onclick="sendNow()">
+          Disparar Agora
+        </button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">📦 Disparar Produto Específico</div>
+        <div class="product-list" id="sendProductList">Carregando...</div>
+      </div>
+    </div>
+
+    <!-- AGENDA -->
+    <div class="section" id="tab-agenda">
+      <div class="page-header">
+        <div class="page-title">Agenda de Disparos</div>
+      </div>
+      <div class="card">
+        <div class="card-title">⏰ Horários Configurados</div>
+        <p style="font-size:12px;color:var(--muted);margin-bottom:16px">
+          Os horários são definidos no arquivo <span style="font-family:var(--mono);color:var(--text)">.env</span> → variável <span style="font-family:var(--mono);color:var(--accent)">SCHEDULE_TIMES</span>. Para alterar, edite o .env e reinicie o servidor.
+        </p>
+        <div class="schedule-grid" id="scheduleChips2">Carregando...</div>
+      </div>
+      <div class="card">
+        <div class="card-title">📋 Como mudar os horários</div>
+        <div style="font-family:var(--mono);font-size:12px;background:var(--bg);padding:14px;border-radius:8px;color:#8aff80;line-height:1.8">
+          <div style="color:var(--muted)"># No arquivo .env:</div>
+          <div>SCHEDULE_TIMES=08:00,12:00,18:00,21:00</div>
+          <div>MAX_PRODUCTS_PER_SEND=2</div>
+          <br>
+          <div style="color:var(--muted)"># Reinicie o servidor após editar:</div>
+          <div>pm2 restart mlbot</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- LOGS -->
+    <div class="section" id="tab-logs">
+      <div class="page-header">
+        <div>
+          <div class="page-title">Logs em Tempo Real</div>
+          <div class="page-sub">Atualização automática via SSE</div>
+        </div>
+        <div style="display:flex;gap:8px">
+          <span id="liveIndicator" style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)">
+            <span style="width:7px;height:7px;border-radius:50%;background:var(--muted)"></span> Desconectado
+          </span>
+          <button class="btn btn-ghost btn-sm" onclick="clearLogs()">🗑 Limpar</button>
+        </div>
+      </div>
+      <div class="log-box" id="logBox">
+        <div class="log-empty">Conectando ao stream de logs...</div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════════
+let statusData = null;
+let productsData = [];
+let uptimeInterval = null;
+let sseSource = null;
+
+// ═══════════════════════════════════════════════════════════
+//  NAVIGATION
+// ═══════════════════════════════════════════════════════════
+function showTab(name, btn) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  if (btn) btn.classList.add('active');
+
+  if (name === 'logs') connectSSE();
+  if (name === 'produtos' || name === 'disparar') loadProducts();
+  if (name === 'dashboard') loadStatus();
+}
+
+// ═══════════════════════════════════════════════════════════
+//  API
+// ═══════════════════════════════════════════════════════════
+async function api(path, opts = {}) {
+  const pwd = localStorage.getItem('mlbot_pwd') || '';
+  const res = await fetch(path, {
+    ...opts,
+    headers: { 'Content-Type': 'application/json', 'x-dashboard-password': pwd, ...(opts.headers || {}) },
+  });
+  if (res.status === 401) {
+    const p = prompt('🔒 Senha do painel:');
+    if (p) { localStorage.setItem('mlbot_pwd', p); return api(path, opts); }
+    throw new Error('Não autorizado');
+  }
+  return res.json();
+}
+
+// ═══════════════════════════════════════════════════════════
+//  STATUS
+// ═══════════════════════════════════════════════════════════
+async function loadStatus() {
+  try {
+    statusData = await api('/api/status');
+    renderStatus();
+  } catch(e) {
+    console.error(e);
+  }
+}
+
+function renderStatus() {
+  if (!statusData) return;
+  const s = statusData;
+
+  // Stats
+  document.getElementById('statSent').textContent = s.totalSent;
+  document.getElementById('statActive').textContent = s.activeProducts;
+  document.getElementById('statTg').textContent = s.telegram ? 'ON' : 'OFF';
+  document.getElementById('statWa').textContent = s.whatsapp ? 'ON' : 'OFF';
+  document.getElementById('affiliateDisplay').textContent = `afiliado: ${s.affiliateId || 'não config'}`;
+  document.getElementById('currentDate').textContent = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
+
+  // Uptime
+  clearInterval(uptimeInterval);
+  let uptime = s.uptime;
+  function updateUptime() {
+    const h = Math.floor(uptime / 3600);
+    const m = Math.floor((uptime % 3600) / 60);
+    const sec = uptime % 60;
+    document.getElementById('uptimeDisplay').textContent = `uptime: ${pad(h)}:${pad(m)}:${pad(sec)}`;
+    uptime++;
+  }
+  updateUptime();
+  uptimeInterval = setInterval(updateUptime, 1000);
+
+  // Schedules
+  const now = new Date();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const chips = s.schedules.map(t => {
+    const [h, m] = t.split(':').map(Number);
+    const isNext = (h * 60 + m) > nowMin;
+    return `<div class="sched-chip ${isNext ? 'next' : ''}">⏰ ${t}</div>`;
+  }).join('');
+  document.getElementById('scheduleChips').innerHTML = chips || '<span style="color:var(--muted)">Nenhum</span>';
+  document.getElementById('scheduleChips2').innerHTML = chips || '<span style="color:var(--muted)">Nenhum</span>';
+
+  // Channels
+  document.getElementById('channelStatus').innerHTML = `
+    <div class="status-item">
+      <div class="status-item-icon">✈️</div>
+      <div class="status-item-info">
+        <div class="status-item-name">Telegram</div>
+        <div class="status-item-sub ${s.telegram ? 'on' : ''}">${s.telegram ? '✔ Conectado e ativo' : '✘ Não configurado'}</div>
+      </div>
+      <span class="badge ${s.telegram ? 'badge-green' : 'badge-red'}">${s.telegram ? 'ON' : 'OFF'}</span>
+    </div>
+    <div class="status-item">
+      <div class="status-item-icon">💬</div>
+      <div class="status-item-info">
+        <div class="status-item-name">WhatsApp</div>
+        <div class="status-item-sub">${s.whatsapp ? '✔ Conectado e ativo' : '✘ Não configurado'}</div>
+      </div>
+      <span class="badge ${s.whatsapp ? 'badge-green' : 'badge-red'}">${s.whatsapp ? 'ON' : 'OFF'}</span>
+    </div>
+  `;
+
+  // Alerts
+  let alerts = '';
+  if (!s.affiliateId) alerts += `<div class="alert alert-warn">⚠️ ID de afiliado não configurado no .env</div>`;
+  if (!s.telegram && !s.whatsapp) alerts += `<div class="alert alert-warn">📡 Nenhum canal ativo. Configure Telegram ou WhatsApp no .env</div>`;
+  if (s.telegram && s.whatsapp) alerts += `<div class="alert alert-success">✅ Bot operando normalmente com ${s.activeProducts} produtos ativos</div>`;
+  document.getElementById('alertsArea').innerHTML = alerts;
+}
+
+// ═══════════════════════════════════════════════════════════
+//  PRODUCTS
+// ═══════════════════════════════════════════════════════════
+async function loadProducts() {
+  try {
+    productsData = await api('/api/products');
+    renderProducts();
+  } catch(e) { console.error(e); }
+}
+
+function fmt(v) {
+  return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+
+function renderProducts() {
+  // Tab produtos
+  const listEl = document.getElementById('productList');
+  listEl.innerHTML = productsData.map(p => `
+    <div class="product-row ${p.active === false ? 'inactive' : ''}">
+      <div class="product-emoji">${p.emoji}</div>
+      <div class="product-info">
+        <div class="product-name">${p.title}</div>
+        <div class="product-meta">
+          ${p.seller} · ⭐ ${p.rating} · ${p.sales.toLocaleString('pt-BR')} vendas
+          ${p.active === false ? '· <span style="color:var(--red)">PAUSADO</span>' : ''}
+        </div>
+        <div class="product-link">🔗 ${p.affiliateLink}</div>
+      </div>
+      <div style="text-align:right;flex-shrink:0">
+        <div class="product-price">${fmt(p.price)}</div>
+        <div style="font-size:11px;color:var(--muted);text-decoration:line-through">${fmt(p.originalPrice)}</div>
+        <span class="badge" style="margin-top:4px;display:inline-block">-${p.discount}%</span>
+      </div>
+    </div>
+  `).join('');
+
+  // Tab disparar — lista com botão individual
+  const sendList = document.getElementById('sendProductList');
+  sendList.innerHTML = productsData.filter(p => p.active !== false).map(p => `
+    <div class="product-row">
+      <div class="product-emoji">${p.emoji}</div>
+      <div class="product-info">
+        <div class="product-name">${p.title}</div>
+        <div class="product-meta">${fmt(p.price)} · -${p.discount}%</div>
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="sendOne(${p.id}, this)">
+        🚀 Enviar
+      </button>
+    </div>
+  `).join('');
+}
+
+// ═══════════════════════════════════════════════════════════
+//  SEND
+// ═══════════════════════════════════════════════════════════
+async function sendNow() {
+  const count = parseInt(document.getElementById('sendCount').value) || 1;
+  const btn = document.getElementById('sendBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinning">⏳</span> Enviando...';
+  try {
+    await api('/api/send', { method: 'POST', body: JSON.stringify({ count }) });
+    showToast(`✅ ${count} produto(s) disparado(s)!`, 'success');
+    setTimeout(loadStatus, 1500);
+  } catch(e) {
+    showToast('❌ Erro ao disparar', 'error');
+  }
+  btn.disabled = false;
+  btn.innerHTML = 'Disparar Agora';
+}
+
+async function sendOne(id, btn) {
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinning">⏳</span>';
+  try {
+    await api(`/api/send/${id}`, { method: 'POST' });
+    showToast('✅ Produto enviado!', 'success');
+    setTimeout(loadStatus, 1500);
+  } catch(e) {
+    showToast('❌ Erro', 'error');
+  }
+  btn.disabled = false;
+  btn.innerHTML = '🚀 Enviar';
+}
+
+// ═══════════════════════════════════════════════════════════
+//  SSE LOGS
+// ═══════════════════════════════════════════════════════════
+function connectSSE() {
+  if (sseSource) return;
+  const pwd = localStorage.getItem('mlbot_pwd') || '';
+  sseSource = new EventSource(`/api/logs/stream${pwd ? '?pwd=' + pwd : ''}`);
+
+  sseSource.onopen = () => {
+    document.getElementById('liveIndicator').innerHTML =
+      '<span style="width:7px;height:7px;border-radius:50%;background:var(--green);animation:pulse 1.4s infinite"></span> <span style="color:var(--green)">Ao vivo</span>';
+    loadLogsHistory();
+  };
+
+  sseSource.onmessage = (e) => {
+    try {
+      const entry = JSON.parse(e.data);
+      appendLog(entry);
+      document.getElementById('logDot').style.animation = 'pulse .5s ease';
+      setTimeout(() => document.getElementById('logDot').style.animation = '', 500);
+    } catch(_) {}
+  };
+
+  sseSource.onerror = () => {
+    document.getElementById('liveIndicator').innerHTML =
+      '<span style="width:7px;height:7px;border-radius:50%;background:var(--red)"></span> <span style="color:var(--red)">Reconectando...</span>';
+    sseSource.close();
+    sseSource = null;
+    setTimeout(connectSSE, 3000);
+  };
+}
+
+async function loadLogsHistory() {
+  const logs = await api('/api/logs');
+  const box = document.getElementById('logBox');
+  box.innerHTML = '';
+  logs.slice().reverse().forEach(appendLog);
+  box.scrollTop = box.scrollHeight;
+}
+
+function appendLog(entry) {
+  const box = document.getElementById('logBox');
+  const empties = box.querySelectorAll('.log-empty');
+  empties.forEach(e => e.remove());
+  const el = document.createElement('div');
+  el.className = 'log-line';
+  el.innerHTML = `<span class="log-time">[${entry.time}]</span><span class="log-msg ${entry.type}">${escapeHtml(entry.msg)}</span>`;
+  box.insertBefore(el, box.firstChild);
+}
+
+function clearLogs() {
+  document.getElementById('logBox').innerHTML = '<div class="log-empty">Logs limpos.</div>';
+}
+
+// ═══════════════════════════════════════════════════════════
+//  UTILS
+// ═══════════════════════════════════════════════════════════
+function showToast(msg, type = 'success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = `toast show ${type}`;
+  setTimeout(() => t.className = 'toast', 3000);
+}
+
+function pad(n) { return String(n).padStart(2, '0'); }
+
+function escapeHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ═══════════════════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════════════════
+loadStatus();
+setInterval(loadStatus, 30000); // atualiza a cada 30s
+</script>
+</body>
+</html>
